@@ -21,3 +21,7 @@ publish/
 
 # windows release-candidate staging (publish tree + SHA-named zips, Stage 17)
 windows/artifacts/
+
+# Local agent configuration (can hold API keys) and exported session transcripts
+opencode.json
+session-*.md

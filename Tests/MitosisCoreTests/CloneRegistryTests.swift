@@ -29,6 +29,18 @@ import Testing
         #expect(try reg.load().map(\.id) == [a.id])
     }
 
+    /// The app, CLI and LaunchAgent write the registry from separate processes (and threads):
+    /// concurrent upserts must not lose entries to a load-modify-write race.
+    @Test func concurrentUpsertsDoNotLoseEntries() throws {
+        let dir = try TestSupport.tempDir()
+        let reg = CloneRegistry(fileURL: dir.appendingPathComponent("clones.json"))
+        let entries = (0..<20).map { Self.entry(name: "Clone \($0)", in: dir) }
+        DispatchQueue.concurrentPerform(iterations: entries.count) { i in
+            try? reg.upsert(entries[i])
+        }
+        #expect(Set(try reg.load().map(\.id)) == Set(entries.map(\.id)))
+    }
+
     @Test func corruptFileIsRebuiltFromEmbeddedManifests() throws {
         let dir = try TestSupport.tempDir()
         let clones = dir.appendingPathComponent("Clones")

@@ -4,6 +4,17 @@ Stage 0 document. The macOS application is the product reference; this file reco
 what the Windows port must preserve, the stack it will use, and the staged plan.
 It is updated as stages land. UI parity is **not** claimed in Stage 0.
 
+> **Current status (supersedes the stage tables below where they differ):** stages
+> through 27 have landed, plus the Stage 28 execution spine (probe-verified only).
+> The living status record is `WINDOWS-AUTONOMOUS-ROADMAP.md` — 585/585 Windows
+> tests green (503 `[TestMethod]`s, 92 expanded `DataRow` cases; re-verified by a
+> local Release `dotnet test` run). The production provisioning catalog is still
+> deliberately empty: no real application can be cloned yet, and the first real
+> strategy awaits the Stage 29 authorization request
+> (`WINDOWS-STAGE-29-AUTHORIZATION-REQUEST.md`). Sections below are the Stage 0/27
+> historical record; their test counts (e.g. 497/497 at Stage 27) were accurate
+> when written.
+
 ## 1. Product objective
 
 Mitosis for Windows is the Windows sibling of the existing macOS application, not a
@@ -80,6 +91,9 @@ No system-wide installation was performed.
 ## 4. Architecture boundaries
 
 All Windows code lives under `windows/`; the Swift tree is never moved or renamed.
+
+The table below is the Stage 0 snapshot; later stages filled in most projects
+(current detail: `WINDOWS-AUTONOMOUS-ROADMAP.md` §1).
 
 | Project | Responsibility | Stage 0 state |
 |---|---|---|

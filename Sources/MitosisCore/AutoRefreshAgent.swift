@@ -25,7 +25,9 @@ public enum AutoRefreshAgent {
         return paths.sorted()
     }
 
-    public static func plist(cli: URL, watchPaths: [String], logFile: URL = defaultLogFile) -> Data {
+    /// Serializes the agent plist. Throws instead of returning empty data: an empty file written by
+    /// `sync` would surface later as an opaque launchctl failure with nothing pointing at the cause.
+    public static func plist(cli: URL, watchPaths: [String], logFile: URL = defaultLogFile) throws -> Data {
         let dict: [String: Any] = [
             "Label": label,
             "ProgramArguments": [cli.path, "refresh", "--outdated", "--quiet"],
@@ -39,14 +41,15 @@ public enum AutoRefreshAgent {
             "StandardErrorPath": logFile.path,
             "StandardOutPath": logFile.path,
         ]
-        return (try? PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)) ?? Data()
+        return try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
     }
 
     /// Installs, updates or removes the agent to match the current clones and setting. Returns true if it changed.
-    /// `load: false` (tests) skips launchctl.
+    /// `load: false` (tests) skips launchctl. `logFile` defaults to the real autorefresh log; tests pass a
+    /// temp path so sync doesn't create directories in the developer's real ~/Library/Logs.
     @discardableResult
     public static func sync(cli: URL, entries: [RegistryEntry], enabled: Bool,
-                            agentsDir: URL = defaultAgentsDir, load: Bool = true) throws -> Bool {
+                            agentsDir: URL = defaultAgentsDir, logFile: URL = defaultLogFile, load: Bool = true) throws -> Bool {
         let fm = FileManager.default
         let file = agentsDir.appendingPathComponent("\(label).plist")
         guard enabled, !entries.isEmpty else {
@@ -55,10 +58,10 @@ public enum AutoRefreshAgent {
             try fm.removeItem(at: file)
             return true
         }
-        let data = plist(cli: cli, watchPaths: watchPaths(for: entries))
+        let data = try plist(cli: cli, watchPaths: watchPaths(for: entries), logFile: logFile)
         if (try? Data(contentsOf: file)) == data { return false }
         try fm.createDirectory(at: agentsDir, withIntermediateDirectories: true)
-        try fm.createDirectory(at: defaultLogFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createDirectory(at: logFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: file, options: .atomic)
         if load {
             unload()

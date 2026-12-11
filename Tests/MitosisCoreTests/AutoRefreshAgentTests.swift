@@ -22,7 +22,7 @@ import Testing
     }
 
     @Test func plistRunsTheQuietOutdatedRefresh() throws {
-        let data = AutoRefreshAgent.plist(cli: URL(fileURLWithPath: "/Applications/Mitosis.app/Contents/Helpers/mitosis"),
+        let data = try AutoRefreshAgent.plist(cli: URL(fileURLWithPath: "/Applications/Mitosis.app/Contents/Helpers/mitosis"),
                                           watchPaths: ["/Applications"], logFile: URL(fileURLWithPath: "/tmp/m.log"))
         let p = try #require(try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         #expect(p["Label"] as? String == "com.mitosis-mac.autorefresh")
@@ -40,14 +40,17 @@ import Testing
         let cli = URL(fileURLWithPath: "/Applications/Mitosis.app/Contents/Helpers/mitosis")
         let entries = [Self.entry("Slack (Work)", source: "/Applications/Slack.app")]
         let file = dir.appendingPathComponent("com.mitosis-mac.autorefresh.plist")
-        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, load: false))
+        // A temp log file keeps sync from creating the real ~/Library/Logs/Mitosis directory during tests.
+        let logFile = dir.appendingPathComponent("Logs/autorefresh.log")
+        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, logFile: logFile, load: false))
         #expect(FileManager.default.fileExists(atPath: file.path))
-        #expect(try !AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, load: false))
-        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: false, agentsDir: dir, load: false))
+        #expect(FileManager.default.fileExists(atPath: logFile.deletingLastPathComponent().path))
+        #expect(try !AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, logFile: logFile, load: false))
+        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: false, agentsDir: dir, logFile: logFile, load: false))
         #expect(!FileManager.default.fileExists(atPath: file.path))
-        #expect(try !AutoRefreshAgent.sync(cli: cli, entries: [], enabled: true, agentsDir: dir, load: false))
-        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, load: false))
-        #expect(try AutoRefreshAgent.sync(cli: cli, entries: [], enabled: true, agentsDir: dir, load: false))
+        #expect(try !AutoRefreshAgent.sync(cli: cli, entries: [], enabled: true, agentsDir: dir, logFile: logFile, load: false))
+        #expect(try AutoRefreshAgent.sync(cli: cli, entries: entries, enabled: true, agentsDir: dir, logFile: logFile, load: false))
+        #expect(try AutoRefreshAgent.sync(cli: cli, entries: [], enabled: true, agentsDir: dir, logFile: logFile, load: false))
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 }

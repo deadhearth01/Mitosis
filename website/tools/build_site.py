@@ -18,7 +18,7 @@ REPO = "https://github.com/deadhearth01/Mitosis"
 INSTALL = "curl -fsSL https://raw.githubusercontent.com/deadhearth01/Mitosis/main/scripts/install.sh | bash"
 BREW = "brew install --cask deadhearth01/tap/mitosis"
 TODAY = date.today().isoformat()
-VERSION = re.search(r'version = "([^"]+)"', (ROOT / "Sources/MitosisCore/Mitosis.swift").read_text()).group(1)
+VERSION = re.search(r'version = "([^"]+)"', (ROOT / "Sources/MitosisCore/Mitosis.swift").read_text(encoding="utf-8")).group(1)
 
 INSTALL_STEP = (f'Paste this in Terminal:<code class="command-block">{html.escape(INSTALL)}</code>'
                 f'Or use Homebrew: <code>{BREW}</code>. Free; macOS 15 or later on Apple silicon.')
@@ -895,14 +895,14 @@ def home_ld():
 
 def update_home():
     index = PUBLIC / "index.html"
-    text = index.read_text()
+    text = index.read_text(encoding="utf-8")
     block = "  <!-- ld:start -->" + "".join(
         f'\n  <script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in home_ld()) + "\n  <!-- ld:end -->"
     if "<!-- ld:start -->" in text:
         text = re.sub(r"  <!-- ld:start -->.*?<!-- ld:end -->", lambda _: block, text, flags=re.S)
     else:
         text = text.replace("</head>", block + "\n</head>")
-    index.write_text(text)
+    index.write_text(text, encoding="utf-8", newline="\n")
 
 
 def sitemap(paths):
@@ -948,23 +948,28 @@ def manifest():
     }, indent=2) + "\n"
 
 
+# Every read/write pins encoding="utf-8" (writes also newline="\n"): Windows' default
+# cp1252 cannot encode guide punctuation (e.g. U+22EF), and default newline translation
+# would rewrite the committed LF files as CRLF. Without this the build crashes mid-write
+# on Windows after half-writing pages. macOS/Linux defaults happen to be UTF-8, which is
+# why this only ever worked there.
 def main():
     paths = ["/", "/guides/"]
     for g in GUIDES:
         path = f"/guides/{g['slug']}/"
         out = PUBLIC / "guides" / g["slug"] / "index.html"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(page_for(g, path, g["title"]))
+        out.write_text(page_for(g, path, g["title"]), encoding="utf-8", newline="\n")
         paths.append(path)
     out = PUBLIC / "parall-alternative" / "index.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page_for(PARALL, "/parall-alternative/", "Free Parall alternative", crumb_parent=None))
+    out.write_text(page_for(PARALL, "/parall-alternative/", "Free Parall alternative", crumb_parent=None), encoding="utf-8", newline="\n")
     paths.append("/parall-alternative/")
-    (PUBLIC / "guides" / "index.html").write_text(guides_index())
-    (PUBLIC / "sitemap.xml").write_text(sitemap(paths))
-    (PUBLIC / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n")
-    (PUBLIC / "llms.txt").write_text(llms_txt())
-    (PUBLIC / "site.webmanifest").write_text(manifest())
+    (PUBLIC / "guides" / "index.html").write_text(guides_index(), encoding="utf-8", newline="\n")
+    (PUBLIC / "sitemap.xml").write_text(sitemap(paths), encoding="utf-8", newline="\n")
+    (PUBLIC / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {SITE}/sitemap.xml\n", encoding="utf-8", newline="\n")
+    (PUBLIC / "llms.txt").write_text(llms_txt(), encoding="utf-8", newline="\n")
+    (PUBLIC / "site.webmanifest").write_text(manifest(), encoding="utf-8", newline="\n")
     update_home()
     print(f"Built {len(paths)} pages (version {VERSION}).")
 

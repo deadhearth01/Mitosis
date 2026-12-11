@@ -27,4 +27,11 @@ import Testing
         let r = try Shell.run("/bin/sh", ["-c", "exit 4"], check: false)
         #expect(r.status == 4)
     }
+
+    @Test func timesOutOnAStuckCommandInsteadOfHanging() {
+        let error = #expect(throws: ShellError.self) {
+            try Shell.run("/bin/sh", ["-c", "sleep 30"], timeout: 0.2)
+        }
+        #expect(error?.description.contains("timed out") == true)
+    }
 }

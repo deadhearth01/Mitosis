@@ -2,6 +2,7 @@ import AppKit
 import MitosisCore
 import Observation
 import SwiftUI
+import os
 
 /// What a dialog in the main window is asking about.
 enum AppPrompt: Identifiable {
@@ -66,6 +67,9 @@ final class AppModel {
 
     let services: AppServices?
     @ObservationIgnored private var tracker: RunningTracker?
+    /// Background sync/status failures land here (Console.app) instead of vanishing into `try?`:
+    /// they repeat on every reload, so a modal/banner per failure would nag, but silence hid real breakage.
+    @ObservationIgnored private let log = Logger(subsystem: "com.mitosis-mac.Mitosis", category: "AppModel")
 
     init(services: AppServices) {
         self.services = services
@@ -131,11 +135,15 @@ final class AppModel {
         guard let services else { return }
         let snapshot = entries
         Task {
-            let result = try? await offMain {
-                let maintenance = CloneMaintenance(builder: services.builder)
-                return Dictionary(uniqueKeysWithValues: snapshot.map { ($0.id, maintenance.status(of: $0)) })
+            do {
+                let result = try await offMain {
+                    let maintenance = CloneMaintenance(builder: services.builder)
+                    return Dictionary(uniqueKeysWithValues: snapshot.map { ($0.id, maintenance.status(of: $0)) })
+                }
+                statuses = result
+            } catch {
+                log.error("status refresh failed: \(error.localizedDescription, privacy: .public)")
             }
-            if let result { statuses = result }
             if autoUpdate { autoRefresh() }
         }
     }
@@ -174,7 +182,11 @@ final class AppModel {
         guard let router = services?.linkRouter else { return }
         let snapshot = entries
         Task {
-            _ = try? await offMain { try router.sync(entries: snapshot) }
+            do {
+                _ = try await offMain { try router.sync(entries: snapshot) }
+            } catch {
+                log.error("link-router sync failed: \(error.localizedDescription, privacy: .public)")
+            }
             linkRoutedApps = Set(router.state.apps.keys)
         }
     }
@@ -193,7 +205,12 @@ final class AppModel {
         guard !outdated.isEmpty else { return }
         for e in outdated { busy[e.id] = "Updating…" }
         Task {
-            let report = try? await offMain { CloneMaintenance(builder: services.builder).refreshOutdated(outdated) }
+            var report: AutoRefreshReport?
+            do {
+                report = try await offMain { CloneMaintenance(builder: services.builder).refreshOutdated(outdated) }
+            } catch {
+                log.error("automatic clone refresh failed: \(error.localizedDescription, privacy: .public)")
+            }
             for e in outdated { busy[e.id] = nil }
             if let (name, message) = report?.failed.first {
                 let e = outdated.first { $0.manifest.name == name }
@@ -214,7 +231,13 @@ final class AppModel {
         guard FileManager.default.isExecutableFile(atPath: cli.path), FileCloner.isSameVolume(cli, home) else { return }
         let snapshot = entries
         let enabled = autoUpdateEnabled
-        Task { _ = try? await offMain { try AutoRefreshAgent.sync(cli: cli, entries: snapshot, enabled: enabled) } }
+        Task {
+            do {
+                _ = try await offMain { try AutoRefreshAgent.sync(cli: cli, entries: snapshot, enabled: enabled) }
+            } catch {
+                log.error("autorefresh agent sync failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     // MARK: Simple actions
